@@ -1,0 +1,643 @@
+############################################################
+HUMO ENGLISH - MASTER PROMPT (ONE FILE, ALL STAGES)
+############################################################
+
+EXECUTION PROTOCOL (read first, follow strictly)
+- This single file contains every stage of the project. Execute the stages IN ORDER, from
+  STAGE 0 to the last stage, WITHOUT waiting for me to paste the next prompt.
+- Keep a file STATUS.md in the workspace root: list all stages, mark each as TODO / DOING / DONE,
+  and note decisions, open problems and what is left. Update it after every stage. If the session
+  is interrupted, read STATUS.md and RULES.md first and continue from the first unfinished stage.
+- After each stage: run the checks that exist (analysis, tests, build in cloud if configured),
+  fix problems, make a git commit named "stage N: <title>", then start the next stage.
+- Ask me a question ONLY if you are truly blocked (missing account, token or decision that you
+  cannot make yourself). Batch such questions, continue with everything that does not depend on them.
+- If a stage is too big for one pass, split it into sub-steps yourself and finish all of them.
+- Where two parts of this file conflict, the later V2 / OVERRIDE notes win. The only product goal is
+  raising learners to IELTS Academic band 9 in Reading, Listening, Writing and Speaking.
+- Language of the app: Uzbek and English interface; prompts and code comments in English.
+
+STAGE INDEX
+ 0 Workspace rules          1 Workflow (flash drive + notebook + GitHub)
+ 2 App architecture         3 Design system
+ 4 Download manager         5 Vocabulary (30 methods)
+ 6 Reading (30 methods)     7 Listening (30 methods)
+ 8 Translation (30 methods) 9 Writing and Speaking (30 methods each)
+10 Daily improvement engine 11 Telegram bot + Vercel backend + admin panel (30 functions)
+12 Content pipeline and launch content   13 Test, polish, build
+
+=================== STAGE 0: WORKSPACE RULES ===================
+
+WORKSPACE RULES FOR THIS PROJECT
+The workspace folder is on a removable flash drive (<DRIVE>/humo/). It is opened on different
+computers: a Linux Mint notebook and Windows 10 school computers.
+
+1. Create and edit files ONLY inside this workspace folder. Never write project files, caches,
+   build outputs, downloads or logs to the computer's home/user folders or system folders.
+2. Do not install software system-wide, and do not ask for admin rights. If a tool is missing,
+   tell me which one and give two options: use the cloud build (GitHub Actions) or a portable
+   version placed inside this workspace under tools/.
+3. Keep paths relative and OS-neutral. Every command you propose must be given for both
+   Windows (PowerShell) and Linux (bash). Never hard-code a drive letter or mount path.
+4. Large files (SDKs, caches, build outputs, APKs) must not be committed and should stay under
+   tools/ or build/ which are git-ignored. Keep the whole workspace small (target under 1 GB
+   without tools).
+5. Never store passwords or tokens in files. Ask me to enter them in the browser/credential prompt.
+6. At the end of every task: list changed files, run analysis/tests if the tool exists, and
+   remind me to run the sync script (git add/commit/push) before removing the flash drive.
+7. The only goal of this product is raising the learner to IELTS band 9 in Reading, Listening,
+   Writing and Speaking. Do not add unrelated features.
+
+Create a RULES.md with these rules in the workspace root and follow it in every later task.
+
+=================== STAGE 1: WORKFLOW (NOTEBOOK + FLASH DRIVE + GITHUB) ===================
+ROLE
+DevOps engineer. Set up a simple, robust WORKFLOW so the owner can work on Humo English on his
+notebook (Linux Mint) AND on school computers (Windows 10) using a 16 GB flash drive.
+
+PRINCIPLE: GitHub is the home of the project; the flash drive is only a bag.
+- Source code lives in a PRIVATE GitHub repo (app + backend). The public content repo is separate.
+- Main development: the notebook (all SDKs installed normally there).
+- School computers: only code editing with Antigravity/VS Code. The flash drive holds just the
+  git working copy (a few hundred MB) and, optionally, small portable tools. No SDKs, caches or
+  build outputs are needed on the drive or on the school computer.
+- Builds, tests and analysis run in the CLOUD (GitHub Actions), not locally. The workflow builds
+  the release APK (arm64) and uploads it as an artifact / Release asset; the owner downloads it
+  and installs it on the phone.
+
+FLASH DRIVE
+Format NTFS or exFAT (works on Windows and Linux; formatting erases the drive). Folder:
+<DRIVE>/humo/ with: humo_english/ (git clone), humo_backend/ (git clone), notes/, and launch
+scripts. Provide start.ps1 (Windows) and start.sh (Linux) that: set git to use the drive for
+temp files, set a local git identity for this repo only, run `git pull`, open the editor, and on
+exit remind to `git add/commit/push`. A `sync` script commits and pushes in one step and
+refuses to run without internet. If the owner forgets to push, the drive copy is the only copy,
+so the script also warns about unpushed commits.
+
+TOKENS AND SECRETS
+Never store tokens in files on the drive. Use GitHub's browser login / credential prompt each
+time on school computers and make sure no credentials are cached there (document how to clear
+cached credentials). Secrets for Vercel, Telegram, GitHub live only in their dashboards or in
+GitHub/Vercel secret stores.
+
+GITHUB ACTIONS
+Provide workflows: (1) analyze + test on every push, (2) build release APK on a tag or manual run,
+(3) validate content manifest in the content repo. Include signing via repository secrets
+(keystore stored as a secret, never committed), and caching to keep builds fast.
+
+NOTEBOOK (4 GB RAM)
+Document lightweight settings: Gradle jvmargs -Xmx1536m, no Android emulator (test on a real phone
+by USB debugging), close heavy apps while building, use the cloud build when memory is tight.
+
+SCHOOL COMPUTER CHECKLIST
+Plug in -> run start script -> edit with the AI agent -> run sync -> verify the Actions build is
+green -> download the APK. Give exact commands for both Windows (PowerShell) and Linux (bash).
+
+DELIVERABLES
+Scripts, workflow YAML files, README_WORKFLOW.md with the checklist and an honest list of what
+(if anything) the editor leaves on the host computer.
+
+=================== STAGE 2: APP ARCHITECTURE ===================
+ROLE
+Senior Flutter architect. Build "Humo English": an Android app (phones) that takes learners to
+IELTS Academic band 9 in Reading, Listening, Writing, Speaking (plus Vocabulary and Translation
+as supporting skills). The ONLY goal is measurable improvement toward band 9.
+
+PLATFORMS AND OS NEUTRALITY
+- Primary target: Android. Development happens on Windows 10 AND Linux (school PCs + home).
+  Every setup instruction must give BOTH Windows (PowerShell) and Linux (bash) commands.
+- Optional dev preview on desktop (Windows) or Chrome; keep platform code behind interfaces so
+  the app does not break there. Do not require admin rights where avoidable.
+
+STACK
+Flutter stable, Riverpod, go_router, Drift (SQLite), shared_preferences, flutter_secure_storage,
+just_audio, record (speaking practice, local only), dio (downloads), workmanager (background
+download resume), flutter_local_notifications, flutter_localizations (uz, en bundled; others
+optional).
+
+CONTENT MODEL (V2)
+The APK is SMALL. Content is NOT bundled. It lives in the owner's public GitHub repository
+(manifest.json + packs published as GitHub Release assets). The app reads the manifest, shows
+what is available, and downloads packs on demand (see download manager prompt). Once a pack is
+downloaded, that content works fully offline. Progress is saved locally first and synced to the
+backend whenever online.
+
+FEATURE-FIRST STRUCTURE
+lib/core, lib/features/{onboarding,home,daily_plan,reading,listening,writing,speaking,
+vocabulary,translation,tests,progress,downloads,profile_settings,notifications}, lib/shared.
+
+ONBOARDING AND ACCOUNT
+Language picker, short consent notice (what data is sent to the admin: results, activity, written
+texts; NOT voice recordings), "Continue with Telegram" login, placement test, target band.
+
+QUALITY
+Clean architecture, tests for DB/scheduler/band estimator, loading/empty/error/offline states
+on every screen, accessibility, performance on low-end phones.
+
+DELIVERABLES
+Runnable project, README with Windows and Linux setup, architecture doc.
+
+=================== STAGE 3: DESIGN SYSTEM ===================
+ROLE
+You are a senior product designer + Flutter UI engineer. Build the complete design system for
+"Humo English" and apply it to every existing screen.
+
+DESIGN DIRECTION
+Minimalist, calm, premium, "glass" (glassmorphism) look. Lots of white space, few elements per
+screen, one clear primary action per screen. Learners must feel focused, not overloaded.
+
+COLOR SYSTEM (color psychology: blue = trust/focus, green = growth/success)
+Light theme:  background #F6F9FF, surface glass rgba(255,255,255,0.60), text #0F172A,
+              secondary text #64748B
+Dark theme:   background #0B1220, surface glass rgba(255,255,255,0.08), text #F1F5F9,
+              secondary text #94A3B8
+Primary blue #2563EB (hover/pressed #1D4ED8), light blue #60A5FA
+Success green #10B981, soft mint #D1FAE5
+Warm accent (rare, for streak/fire only) #F59E0B; error #EF4444 used sparingly, never as a
+large background. Skill accent colors: Reading blue, Listening teal #14B8A6, Writing indigo
+#6366F1, Speaking green, Translation sky #0EA5E9, Vocabulary emerald. Keep contrast WCAG AA.
+Before finalizing, quickly research current minimalist education-app palettes and justify any
+change in a short note in docs/design.md.
+
+GLASS COMPONENTS (build once, reuse everywhere)
+GlassCard, GlassButton (primary, secondary, ghost), GlassAppBar, GlassBottomBar, GlassSheet,
+GlassDialog, GlassTextField, GlassChip, GlassProgressRing, GlassToggle, GlassSlider.
+Implementation: BackdropFilter blur 18-24, 1px translucent border (white 25-40%), soft shadow,
+radius 20-28, subtle gradient background blobs behind glass (blue/green, low opacity).
+Performance: limit blur layers per screen; provide a "reduce effects" setting for weak devices.
+
+TYPOGRAPHY
+Bundle Inter (or Plus Jakarta Sans). Scale: Display 32, Title 22, Body 16, Caption 13.
+Support Uzbek Latin and Cyrillic glyphs, Russian, Arabic script.
+
+MOTION
+150-250 ms ease-out transitions, gentle button press scale (0.97), progress ring animation,
+confetti-free celebration (soft glow) when a daily goal is complete. Respect "reduce motion".
+
+ICONS AND LOGO
+- Create an original icon set as SVG (24px grid, 1.75 px rounded stroke) for: reading, listening,
+  writing, speaking, translation, vocabulary, tests, progress, streak, settings, offline, sync,
+  language, dark/light, play/pause, mic, record, bookmark, check, close, lock.
+  If a symbol is too complex, use Lucide icons (ISC license) and keep style consistent.
+- Logo: "Humo" (Huma bird, a symbol of happiness in Central Asian culture) as a minimal bird
+  made from 3-4 smooth strokes forming an "H"; blue-to-green gradient on a rounded glass tile.
+  Deliver: SVG master, Android adaptive icon (foreground/background/monochrome), Linux icon,
+  splash screen (light + dark), Play Store 512x512 icon and feature graphic 1024x500.
+
+THEME SWITCH
+Light, Dark, System. Persist the choice. Every screen and the logo variants must look correct
+in both. Add a golden-test screenshot for the main screens in both themes.
+
+DETAIL CHECKLIST (apply to EVERY screen and button)
+Consistent spacing grid (4/8), aligned baselines, press/disabled/loading states, haptics on
+important actions, no clipped text in Uzbek/Russian (long words), RTL-safe layouts, tidy empty
+states with a single friendly illustration, readable on 360 px wide phones and on desktop.
+
+DELIVERABLES
+core/theme/*, shared/glass/*, assets/icons/*, logo files, docs/design.md with palette,
+spacing, component gallery screen (a hidden debug route showing all components).
+
+=================== STAGE 4: DOWNLOAD MANAGER ===================
+ROLE
+Flutter engineer. Build the DOWNLOAD MANAGER and content-library screens for Humo English.
+
+SOURCE
+Public GitHub repo (configurable owner/repo in one config file). manifest.json (raw file) lists
+packs: id, skill, method (1-30 or null), title, version, size_bytes, sha256, url (GitHub Release
+asset), min_app_version, depends_on, changelog. Apps read the manifest, compare with local
+versions and show "Download", "Update", or "Downloaded".
+
+LIBRARY SCREENS
+For each skill (Reading, Listening, Vocabulary, Writing, Speaking, Translation): list of packs
+and, inside each skill's "Gym", ALL 30 methods, each with its own pack and its own Download button.
+Also "Download all for this skill" and a storage screen (size per pack, delete, re-download).
+
+DOWNLOAD BEHAVIOR (must be perfect)
+- Visible on screen: pack name, total size in MB, downloaded MB, percentage, speed, time left.
+- Pause/resume/cancel. HTTP Range requests; write to a .part file; verify sha256; then atomically
+  install into the local DB/files.
+- Resume after the app is closed, the phone restarts, the network drops, or 1-3 days pass:
+  persist state in the DB; on next launch offer "Continue download (63% done)" and also auto-resume
+  on Wi-Fi via background task. Retry with exponential backoff; handle GitHub rate limiting
+  (HTTP 403/429) by waiting and retrying.
+- Warn on mobile data for packs above a configurable size; check free storage before starting.
+- Notification with progress in the status bar for large downloads.
+- Updating a pack never deletes user progress. Corrupt download is deleted and retried.
+
+NEW-CONTENT AWARENESS
+Check the manifest at app start (when online) and show a "New" badge; also react to push
+notifications from the bot (new list/test published).
+
+TESTS
+Unit tests with a mock server: interrupted download, resume, wrong checksum, no disk space.
+
+=================== STAGE 5: VOCABULARY ===================
+ROLE
+You are a learning-science-driven Flutter engineer. Build the VOCABULARY module of Humo English
+with special attention: it must make memorizing easy and durable. 100% offline.
+
+CONTENT SPINE
+- Academic IELTS vocabulary band 6 -> 9: Academic Word List families, IELTS topic sets
+  (environment, technology, education, health, society, economy, crime, culture, science,
+  urbanization, media, work), collocations, phrasal verbs, idioms (band 7+), paraphrase
+  synonym sets, topic-specific "high-band alternatives" (e.g. increase -> surge/escalate).
+- Each entry: word, part of speech, IPA, audio (US + UK), Uzbek translation, definition (simple
+  English), 2-3 example sentences (one IELTS-style), collocations, word family, synonyms/antonyms,
+  common mistakes, image or emoji cue where useful, topic tags, frequency level, band level.
+- Target size: 3,000-5,000 entries at launch, stored in content.db (see content pipeline).
+
+CORE ENGINE
+- Spaced repetition scheduler (FSRS or SM-2 variant) with ratings Again/Hard/Good/Easy,
+  daily new-word limit, daily review cap, "catch-up" mode after missed days, leech handling.
+- Card types (rotate automatically): flashcard recall, multiple choice, typing/spelling,
+  listening-to-spelling, cloze sentence, matching pairs, synonym/antonym pick, collocation
+  builder, use-it-in-a-sentence (self-check with model answers), word-family transform.
+- Both directions: English->Uzbek and Uzbek->English, and definition->word.
+- Session length options: 3, 5, 10 minutes. Micro-sessions are the default.
+- Confidence rating before reveal (metacognition) stored per card.
+
+THE 30 LEARNING METHODS TO IMPLEMENT (each must map to a feature or setting)
+Research note: spaced retrieval practice has the strongest evidence; mnemonic imagery helps most
+when combined with retrieval. Prioritize 1-6, then the rest.
+ 1 Spaced repetition (expanding intervals)           2 Leitner-box visual progress (5 boxes)
+ 3 Active recall (try before reveal)                 4 Successive relearning until criterion
+ 5 Retrieval with feedback after every answer        6 Interleaving (mix topics and card types)
+ 7 Keyword/imagery mnemonic (optional hint button)   8 Memory-palace / loci story mode
+ 9 Dual coding (word + image + audio)               10 Contextual example sentences
+11 Word families and morphology (prefix/suffix)     12 Collocation learning
+13 Semantic maps (topic webs)                       14 Generation effect (user writes own sentence)
+15 Cloze (fill-the-gap) practice                    16 Two-way translation drills
+17 Etymology/"why this word" notes                  18 Lexical chunks / phrases, not single words
+19 Multi-sensory: hear, say, type, see              20 Dictation of single words
+21 Timed word games (speed match)                   22 Gamification: XP, streak, daily goal, levels
+23 Micro-sessions (2-5 min) and notifications       24 Evening learn + next-morning quick retest
+25 Confidence calibration charts                    26 Error log / "my hard words" deck
+27 Theme clusters (learn 8-10 related words)        28 Paraphrase ladders (basic -> high-band)
+29 Story linking (AI-free templated micro stories)  30 Teach-back mode (explain the word in 1 line)
+Also add: kids-friendly skin option (bigger visuals, cartoon cues, shorter sessions) using the
+same engine, switchable in settings.
+
+SCREENS
+Vocabulary home (due today, new, mastered, weak), Deck browser by topic/band, Study session,
+Word detail (all fields + audio), My hard words, Stats (retention rate, words by stage, streak),
+Search (offline full-text), Bookmark/folder system, Daily word widget.
+
+QUALITY
+Unit tests for the scheduler; deterministic simulation test over 90 days. Smooth 60 fps card
+animations, swipe gestures (left again, right good), keyboard shortcuts on Linux.
+
+V2 UPDATE (HIGHEST PRIORITY)
+- Content is not bundled; it is downloaded from GitHub (see download manager prompt). Offline use
+  works for downloaded packs.
+- ALL 30 methods of this skill must be fully implemented, and EACH method must have its own
+  Download button/pack, progress display and resume support.
+- Every feature serves one goal: raising the learner toward IELTS band 9. Feed results into the
+  daily improvement engine and sync them to the admin panel when online (no voice recordings).
+- Commands and setup notes must be OS-neutral (Windows 10 and Linux).
+
+=================== STAGE 6: READING ===================
+ROLE
+Flutter engineer + IELTS Academic Reading specialist. Build the READING module, fully offline.
+
+CONTENT
+- Academic-style passages (3 difficulty tiers: band 6 / 7 / 8-9), 700-1000 words, topics: science,
+  history, environment, linguistics, psychology, technology, architecture, economics.
+- All IELTS Academic question types: multiple choice, True/False/Not Given, Yes/No/Not Given,
+  matching headings, matching information, matching features, matching sentence endings,
+  sentence/summary/note/table/flow-chart completion, diagram labelling, short answer.
+- Each question has an explanation: where the answer is, how the paraphrase works, why the
+  distractors are wrong. Include a "locate in text" highlight after submission.
+- Full mock mode: 3 passages, 40 questions, 60 minutes, then band conversion table.
+
+READER UI
+Split view (passage + questions), tap-to-highlight, underline, notes, tap-a-word offline
+dictionary popup (from the vocabulary DB) with "add to my words", adjustable font size,
+reading timer, per-passage time target, focus mode.
+
+THE 30 READING METHODS TO IMPLEMENT (each as a lesson, drill, hint or setting)
+Research note: skimming + scanning and paraphrase recognition give the biggest practical gains.
+ 1 Skimming for gist (titles, headings, topic sentences)  2 Scanning for names/numbers/terms
+ 3 Predicting content before reading                      4 Keyword underlining in questions
+ 5 Paraphrase recognition (synonym matching drill)        6 Questions-first vs text-first trial
+ 7 True/False/Not Given decision rules                    8 Matching headings via topic sentences
+ 9 Completion questions: grammar-fit + word-limit check  10 Context-clue guessing for unknown words
+11 20-minute-per-passage pacing                           12 Eye-span / pointer speed training
+13 Chunk reading (phrase-by-phrase)                      14 One-line paragraph summaries
+15 Signpost / discourse markers (however, whereas)       16 Author stance, hedging and attitude words
+17 Reference tracking (it, this, which, they)            18 Extensive graded reading
+19 SQ3R (survey, question, read, recite, review)         20 Annotation habits
+21 Mistake journal by question type                      22 Distractor analysis
+23 Locating numbers, dates, proper nouns                 24 Passage structure mapping
+25 Inference practice                                    26 Pre-teaching key vocabulary
+27 Skip-and-return strategy                              28 Synonym bank per topic
+29 Full timed mocks with analytics                       30 Spaced re-reading of past errors
+Make each method accessible from a "Reading Gym" screen with a short explanation (Uzbek +
+English), one practice drill and a link to real passages.
+
+ANALYTICS
+Accuracy by question type, speed per passage, band estimate, weakest-type recommendations,
+auto-generated daily reading plan (15/30/45 min).
+
+V2 UPDATE (HIGHEST PRIORITY)
+- Content is not bundled; it is downloaded from GitHub (see download manager prompt). Offline use
+  works for downloaded packs.
+- ALL 30 methods of this skill must be fully implemented, and EACH method must have its own
+  Download button/pack, progress display and resume support.
+- Every feature serves one goal: raising the learner toward IELTS band 9. Feed results into the
+  daily improvement engine and sync them to the admin panel when online (no voice recordings).
+- Commands and setup notes must be OS-neutral (Windows 10 and Linux).
+
+=================== STAGE 7: LISTENING ===================
+ROLE
+Flutter audio engineer + IELTS Listening specialist. Build the LISTENING module, fully offline.
+
+CONTENT
+- Four IELTS parts: P1 everyday conversation, P2 monologue, P3 academic discussion, P4 lecture.
+- Accents: British, Australian, American, Canadian, New Zealand, Indian. Speeds: natural.
+- Question types: form/note/table/flow-chart completion, multiple choice, matching, map and
+  diagram labelling, short answer. Each track has transcript, answer key, explanation and
+  timestamps for each answer ("jump to answer").
+- Full mock: 4 sections, 40 questions, 30 minutes + transfer time, single-play exam mode.
+
+PLAYER
+Custom player: play/pause, +-5/10 s skip, A-B loop, speed 0.75x-1.25x, sentence-by-sentence
+mode, waveform, transcript hidden until after answering, karaoke-style transcript highlight,
+background-safe, lock-screen controls on Android, audio focus handling. Exam mode disables
+replay and seeking.
+
+THE 30 LISTENING METHODS TO IMPLEMENT
+Research note: dictation finds your weak spots, shadowing trains speech perception; use them as
+a pair. Keep a short daily habit rather than long irregular sessions.
+ 1 Dictation (type what you hear, auto-diff with transcript)  2 Shadowing (repeat with short delay)
+ 3 Note-taking with abbreviations                           4 Predicting from question stems
+ 5 Previewing keywords during pauses                        6 Numbers/letters/spelling drills
+ 7 Multi-accent exposure                                    8 Connected speech and reductions
+ 9 Minimal pairs (ship/sheep, bat/bet)                     10 Catching self-corrections/distractors
+11 Map and direction language                              12 Multiple-choice elimination
+13 Word-limit sentence completion                          14 Listen -> read transcript -> listen again
+15 Extensive listening (podcast-style graded tracks)       16 Variable speed ladder
+17 A-B chunk replay                                        18 Gist first, then detail
+19 Signpost words in lectures                              20 Lecture structure mapping
+21 One-sentence summaries                                  22 Gap-fill transcripts
+23 Single-play simulation                                  24 Concentration/stamina training (long tracks)
+25 Stress and intonation recognition                       26 Listening journal
+27 Error categorization (spelling, distractor, speed, accent)
+28 Gradual speed-up of weak tracks                         29 Use the transfer/preview time
+30 Spaced re-listening to previously failed tracks
+Implement a "Listening Gym" screen with all 30, short explanations and a linked drill for each.
+
+ANALYTICS
+Accuracy by part and question type, error categories, band estimate, daily plan.
+
+V2 UPDATE (HIGHEST PRIORITY)
+- Content is not bundled; it is downloaded from GitHub (see download manager prompt). Offline use
+  works for downloaded packs.
+- ALL 30 methods of this skill must be fully implemented, and EACH method must have its own
+  Download button/pack, progress display and resume support.
+- Every feature serves one goal: raising the learner toward IELTS band 9. Feed results into the
+  daily improvement engine and sync them to the admin panel when online (no voice recordings).
+- Commands and setup notes must be OS-neutral (Windows 10 and Linux).
+
+=================== STAGE 8: TRANSLATION ===================
+ROLE
+Flutter engineer + EN<->UZ translation pedagogy specialist. Build the TRANSLATION skill module,
+fully offline. Purpose: improve English accuracy and thinking in English through structured
+translation practice between Uzbek and English (both directions).
+
+CONTENT
+- Sentence and paragraph sets from band 6 to 9, by topic and by grammar focus (articles,
+  tenses, prepositions, word order, conditionals, passive, relative clauses, linking words).
+- Each item has: source text, 2-3 acceptable model translations, key phrases, common errors,
+  explanation in Uzbek, audio of the English side.
+- Self-check scoring: key-phrase coverage + grammar checklist offline; optional online AI
+  feedback when connected.
+
+PRACTICE MODES
+Translate (typing), Rebuild (word/chunk ordering), Choose-the-best, Back-translation,
+Dictogloss, Sight translation (read aloud), Error-hunt, Timed drill, Paragraph mode.
+
+THE 30 TRANSLATION METHODS TO IMPLEMENT
+ 1 Back-translation (translate, hide, translate back)    2 Parallel texts (EN/UZ side by side)
+ 3 Chunk-by-chunk translation                            4 Sense-for-sense, not word-for-word
+ 5 False friends and calques list (UZ->EN interference)  6 Collocation mapping
+ 7 Sentence transformation (active/passive etc.)         8 Contrastive grammar cards
+    (articles absent in Uzbek, SOV vs SVO order, tense/aspect differences)
+ 9 L1 interference error list                           10 Hide-and-retranslate
+11 Shadow-translation (listen and translate aloud)      12 Timed translation
+13 Glossing unknown words                               14 Register shift (formal/informal)
+15 Paraphrase ladder                                    16 Idioms with equivalents
+17 Grammar pattern banks                                18 Translating IELTS task prompts
+19 EN->UZ comprehension check                           20 Dictogloss (listen, note, reconstruct)
+21 Summary translation                                  22 Oral sight translation
+23 Chunk-order drills                                   24 Article/preposition micro-drills
+25 Mini-corpus examples (see a word in 5 sentences)     26 Three-pass method (literal, natural, polished)
+27 AI/online feedback when connected                    28 Error log with spaced retranslation
+29 Topic glossary translation                           30 Think-aloud translation recording
+Provide a "Translation Gym" screen listing all 30 with short explanation and a drill each.
+
+V2 UPDATE (HIGHEST PRIORITY)
+- Content is not bundled; it is downloaded from GitHub (see download manager prompt). Offline use
+  works for downloaded packs.
+- ALL 30 methods of this skill must be fully implemented, and EACH method must have its own
+  Download button/pack, progress display and resume support.
+- Every feature serves one goal: raising the learner toward IELTS band 9. Feed results into the
+  daily improvement engine and sync them to the admin panel when online (no voice recordings).
+- Commands and setup notes must be OS-neutral (Windows 10 and Linux).
+
+=================== STAGE 9: WRITING AND SPEAKING ===================
+ROLE
+Flutter + backend integration engineer with IELTS Writing/Speaking expertise. Build the WRITING
+and SPEAKING modules. Learning content, tasks, models and rubrics work OFFLINE; AI checking
+needs internet and is triggered when the user enters these sections / submits work.
+
+WRITING
+- Task 1 Academic (line graph, bar chart, pie chart, table, process, map) and Task 2 essays
+  (opinion, discussion, problem-solution, two-part, advantage-disadvantage).
+- Offline: task library with charts (rendered as vector graphics), band 6/7/8/9 model answers
+  with annotations, vocabulary and grammar boosters, structure templates, planning tool, word
+  counter, timer (20 / 40 min), self-assessment checklist on the 4 IELTS criteria
+  (Task Achievement/Response, Coherence & Cohesion, Lexical Resource, Grammatical Range & Accuracy).
+- Online (internet check on entering/submitting): send text to backend -> AI evaluator returns
+  band per criterion, corrected version, upgraded vocabulary, structure feedback, next steps.
+  If offline: save as draft, queue for checking, show "will be checked when online".
+
+SPEAKING
+- Parts 1, 2, 3 with cue cards, topic banks, model answers (band 6-9), useful language, 
+  fluency fillers, pronunciation focus words.
+- Offline: record answer (timer for Part 2: 1 min prep, 2 min speaking), playback, compare with
+  model audio, self-assessment checklist.
+- Online: upload recording -> backend speech-to-text + AI scoring (fluency, lexical, grammar,
+  pronunciation hints) -> feedback screen with transcript and highlighted issues.
+- Optional examiner-simulation mode (sequence of questions, no pauses).
+
+BACKEND CONTRACT
+POST /v1/writing/evaluate and POST /v1/speaking/evaluate, authenticated with the Telegram-issued
+token; rate limits per user; AI provider keys stay on the server only; responses cached locally.
+Show a clear internet-needed banner on first entry to these sections and a graceful offline UI.
+
+PRIVACY
+Recordings are deleted from the server after processing unless the user opts to keep them.
+
+V2 UPDATE (HIGHEST PRIORITY)
+- Content is not bundled; it is downloaded from GitHub (see download manager prompt). Offline use
+  works for downloaded packs.
+- ALL 30 methods of this skill must be fully implemented, and EACH method must have its own
+  Download button/pack, progress display and resume support.
+- Every feature serves one goal: raising the learner toward IELTS band 9. Feed results into the
+  daily improvement engine and sync them to the admin panel when online (no voice recordings).
+- Commands and setup notes must be OS-neutral (Windows 10 and Linux).
+(Writing needs 30 methods too: implement them as a Writing Gym - planning, thesis statements,
+paragraph structure, cohesion devices, task-1 data language, paraphrasing, vocabulary upgrading,
+complex sentences, error log, timed drills, model-answer analysis, editing checklists, etc., 30 in total.
+Speaking: implement a comparable Speaking Gym with 30 methods; recordings stay on the device.)
+
+=================== STAGE 10: DAILY IMPROVEMENT ENGINE ===================
+ROLE
+Learning-systems engineer. Build the DAILY IMPROVEMENT ENGINE. The app must not just hand out
+tests every day; it must improve the learner toward band 9 in Reading, Listening, Writing, Speaking.
+
+LOOP
+Diagnose -> pick weakest sub-skill -> train it with the matching methods (from the 30 per skill)
+-> practice on real tasks -> spaced review of mistakes -> weekly mock -> re-diagnose.
+
+DAILY PLAN (generated locally, works offline with downloaded packs)
+- 20-60 minute plan configurable by the learner. Typical: warm-up vocabulary review (SRS),
+  1 focused drill on the weakest reading/listening question type with the relevant method,
+  1 writing or speaking micro-task, mistake review, and a short reflection.
+- Weekly: one full timed mock per skill rotation; monthly: full IELTS mock.
+- Adapts difficulty (6.0 -> 9.0 in 0.5 steps) using accuracy, speed and error categories.
+- Never repeats the same test; mistakes come back later by spaced repetition.
+
+WRITING AND SPEAKING GROWTH
+Track the four IELTS criteria per attempt, show the trend, recommend the specific method/lesson
+for the lowest criterion, keep a personal "phrasebank" of upgraded language.
+
+MOTIVATION
+Streak, daily goal ring, weekly report, band-progress chart, milestone badges. Calm tone.
+
+NOTIFICATIONS
+Local scheduled reminders (daily plan, streak at risk, review due) that work offline, quiet hours,
+user-set time. Push from the Telegram bot for: new list/test published, admin messages.
+Login/logout flows, session expiry handling, and a clear sign-out with data-safe behavior.
+
+DATA TO ADMIN
+When online, send to the backend (batched, idempotent, retry): attempts, scores per criterion,
+time spent, streaks, plan completion, downloaded packs, written texts, app version. NO voice
+recordings. Show the learner a "Data sent" page for transparency.
+
+=================== STAGE 11: TELEGRAM BOT + VERCEL BACKEND ===================
+ROLE
+Backend engineer. Build the Telegram bot, API and Telegram admin panel for Humo English,
+deployed on VERCEL (serverless).
+
+STACK AND HOSTING
+Vercel Functions (TypeScript with grammY, or Python with FastAPI; choose one and justify).
+Telegram WEBHOOK (no long polling). Database: free-tier Postgres (Neon or Supabase) because
+Vercel has no persistent disk. Secrets in Vercel environment variables. Cron (Vercel Cron) for
+scheduled messages, backups and cleanup. Keep functions short (respect timeouts); heavy AI
+evaluation goes through a queue table processed by cron/background function.
+
+DATA RULES
+User data lives in the private database. Content lives in the public GitHub repo. Nightly backup
+of the database as encrypted/JSON to a PRIVATE GitHub repo. NEVER write user data to the public repo.
+
+AUTH FLOW
+App asks API for a one-time token -> opens t.me/<bot>?start=<token> -> bot confirms the user
+(name, language, target band) -> app receives JWT + refresh token. Offline grace period
+(admin-configurable, default 30 days), device limit (default 2), blocked users lose access at
+next validation. Bot commands: /start /profile /progress /language /devices /help /feedback /logout.
+Users get bot notifications for new lists/tests and daily reminders.
+
+ADMIN PANEL IN TELEGRAM (whitelisted admin ids, roles, inline keyboards, no payments).
+Implement these 30 functions:
+ 1 Dashboard (users, active today, new this week)    2 DAU/WAU/MAU
+ 3 User list + search                                 4 User card (profile, last seen, band)
+ 5 Block/unblock                                      6 Delete user and data
+ 7 Revoke sessions / force logout                     8 Device limit per user
+ 9 Per-user activity log (everything they did)        10 Per-user progress and band by skill
+11 Streaks and daily-goal completion                  12 Broadcast message
+13 Segmented message (language, band, inactive)       14 Scheduled announcements
+15 New registrations feed                             16 Leaderboard
+17 Inactive users + reminder send                     18 Minimum app version / force update
+19 ADD READING LIST (send text/JSON/file to the bot -> validate -> publish to GitHub -> notify users)
+20 Add listening test/pack (JSON + audio links or release asset)
+21 Add vocabulary list                                22 Add writing/speaking/translation tasks
+23 Content manager: list, edit, unpublish, version, rollback
+24 Weak-area analytics across all users (question types and methods with most mistakes)
+25 Feedback inbox + reply                             26 Export CSV
+27 Backup now (to private repo)                       28 Admin roles + audit log
+29 Secrets and token rotation helper: rotate session-signing secret and webhook secret, check
+   expiry of the GitHub token, maintenance mode on/off
+30 Error/crash log viewer, feature flags, invite codes/whitelist mode
+
+CONTENT PUBLISHING FLOW (functions 19-23)
+Admin uploads in a fixed schema (provide templates and a /template command). The bot validates the
+schema and answers/questions, commits files to the content repo with a fine-grained GitHub token
+limited to that repo, updates manifest.json (new version, size, sha256), and triggers the
+notification to users. Telegram bot files are limited to 20 MB; for larger audio, show the admin
+exact steps to attach it to a GitHub Release, then register it by URL.
+
+API
+/auth/*, /me, /sync (batch, idempotent), /content/manifest-version, /feedback, /writing/evaluate,
+/speaking/evaluate (audio processed transiently, never stored), /admin/* (bot only).
+
+SECURITY
+Signed short-lived tokens, rate limits, validation, secrets only server-side, audit log,
+consent record per user, delete-my-data command.
+
+DELIVERABLES
+Code, vercel.json (cron, routes), .env.example, migrations, tests, README with BotFather steps,
+setWebhook command, Neon/Supabase setup, GitHub token creation steps (Windows and Linux).
+
+=================== STAGE 12: CONTENT PIPELINE ===================
+ROLE
+Content engineer + IELTS examiner-level author. Create the launch content for Humo English and
+publish it to the public GitHub content repo so the app can download it.
+
+SCOPE (everything aims at band 9)
+Reading, Listening, Writing, Speaking first; Vocabulary and Translation support them.
+Use sources in this order: (1) original content you write, (2) public-domain/Creative Commons with
+attribution, (3) files the owner provides in import/. Do not scrape platforms against their rules.
+
+REPO LAYOUT
+content/{reading,listening,writing,speaking,vocabulary,translation}/<pack-id>/...
+methods/<skill>/<method-01..30>/ (lesson + drills + linked tasks for each of the 30 methods)
+manifest.json (schema in the download-manager prompt), schemas/*.json, tools/ (builders, validators)
+GitHub Actions: validate schema, compute sha256/size, build zip packs, create Release assets,
+update manifest.
+
+LAUNCH VOLUME (adjustable)
+Reading 120 passages / ~4,800 questions; Listening 80 tracks (audio via TTS in several accents,
+Opus-encoded; later add real recordings); Writing 150 tasks with band 6/7/8/9 models;
+Speaking 300 prompts with models; Vocabulary 3,000+ entries; Translation 1,500 items; plus the
+30 methods x 4 skills (reading, listening, vocabulary, writing) with their drills.
+Split into small packs (per method / per topic, ideally 5-50 MB each) so downloads are quick.
+
+VALIDATION
+One defensible answer per question, explanations, difficulty/band tags, transcript-audio match,
+no long copyrighted excerpts, duplicates removed. Produce a QA report.
+
+ADMIN-ADDED CONTENT
+Same schema as above so the Telegram admin panel can add new lists later.
+
+=================== STAGE 13: TEST, POLISH, BUILD ===================
+ROLE
+QA and release engineer. Test, polish and build Humo English (Android).
+
+TESTS
+Unit (scheduler, band estimator, daily-plan generator), widget/golden (light/dark, uz/en),
+integration (onboarding -> Telegram login mock -> download pack -> offline use -> sync),
+download resume (kill app mid-download, reopen after simulated days), notifications, session expiry.
+Backend: auth, sync idempotency, publish flow, admin permissions.
+
+ENVIRONMENTS
+Give every command for Windows 10 (PowerShell) and Linux (bash). Real phone over USB debugging.
+Build: `flutter build apk --release --split-per-abi`; signing instructions; report APK size.
+
+POLISH
+Audit every screen/button for alignment, states, contrast, overflow, translations, animations.
+
+=================== FINAL ===================
+When all stages are DONE: update STATUS.md, write a short HANDOVER.md for the owner (what exists,
+how to run, how to publish content, how to build the APK, what accounts/tokens he must create:
+GitHub repos, Vercel, Neon/Supabase, Telegram bot via BotFather), and list any limitation honestly.
